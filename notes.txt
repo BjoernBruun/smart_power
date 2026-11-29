@@ -13,3 +13,11 @@ Regardless of how you connect, take these basic steps once your system is runnin
 
 Weather forcasat API:   https://open-meteo.com/en/docs
 Energy price history:   https://www.energidataservice.dk/buildreport
+
+
+
+###  Integrations   ###
+
+Zaptec GO:  custom-components/zaptec https://github.com/custom-components/zaptec/tree/master
+Hyundai BlueLink:   Hyundai-Kia-Connect/kia_uvo https://github.com/Hyundai-Kia-Connect/kia_uvo
+Strøm pris prognose: Strømligningen https://stromligning.dk/elpriser
