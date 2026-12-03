@@ -9,12 +9,16 @@ def test_eloverblikTool():
     ]
 
     for path in paths:
-        df = eloverblik_tool.read_xlsx(path)
+        df = eloverblik_tool.import_excel(path)
         print(path)
         print(df.info())
         print("\n")
 
     return None
+
+
+def test_ElOverblik():
+    path = r"data/Consumption and production.xlsx"
 
 
 if __name__ == "__main__":
