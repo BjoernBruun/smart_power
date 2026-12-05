@@ -27,6 +27,11 @@ measuring_point_type_codes = {
 }
 
 
+def rename_column(eloverblik:pd.DataFrame) -> pd.DataFrame:
+    """Changes the column name to the english ones for uniformity"""
+
+    return eloverblik.rename(mapper=header_rename_map, axis="columns")
+
 
 def import_excel(file_path:str) -> pd.DataFrame:
     # Check if file exist
@@ -37,46 +42,51 @@ def import_excel(file_path:str) -> pd.DataFrame:
     df = pd.read_excel(file_path)
     
     # Rename columns
-    return df.rename(header_rename_map, axis='columns')
+    df = rename_column(df)
 
 
-
-def get_info(el_overblik:pd.DataFrame):
-
-    # Days, total kWh, start_date, end_date, interval
-    df = el_overblik.copy().sort_values(by=["From_date"])
-
-    for name, group in df.groupby(by=["Metering_point_type", "Metering_point_type_Code"]):
-
-        # Date stuff
-        date_start = df.From_date.iloc[0]
-        date_end = df.From_date.iloc[-1]
-        days = (date_end-date_start).days
-
-        # Consumptions / productions
-        total_kwh = group.Volume.sum()
-
-        # Interval
-        median = group.From_date.diff().median()
-
-        print("------------------------------------")
-        print(name)
-        print(f"Duration: {days} days")
-        print(f"Date start: {date_start.date()} - end: {date_end.date()}")
-        print(f"Consumed/produced: {total_kwh:.2f} kWh")
-        print(f"Sampling res.: {median}")
-        print("------------------------------------")
-        print("\n")
-
-        return None
-
+    return df
 
 
 class ElOverblik:
     def __init__(self, el_overblik:pd.DataFrame):
         self.df = el_overblik
-        
+        self.file_name = os.path.basename(el_overblik)
 
+
+    def __str__(self):
+        """
+        Summary of the loaded file
+        
+        - MeasuringPointID 
+        - From_date
+        - To_date
+        - Volume
+        - MeasuringUnit
+        - MeteringPointType
+        - MeteringPointTypeCode
+
+        """
+
+        resume_series = []
+        for name, g in self.df.groupby(by="MeteringPointTypeCode"):
+
+            # Manipulating row
+            row_one = g.iloc[0]
+            row_one["To_date"] = g.To_date.iloc[-1]
+            row_one["Volume"] = g.Volume.sum()
+
+            resume_series.append(row_one)
+
+        # Concating resume_series into resume_dataframe
+        resume_dataframe = pd.concat(resume_series, axis=1, ignore_index=True).transpose()
+
+        # Adding filename to output string
+        result = f"Data from: ...\\{self.file_name}\n\n{resume_dataframe.to_string()}"
+        
+        return result
+
+    
     @classmethod
     def from_excel(cls, file_path:str) -> ElOverblik:
 
@@ -89,7 +99,7 @@ class ElOverblik:
         raise NotImplementedError
 
 
-    def get_mptc(self) -> None:
+    def get_MeteringPointType(self) -> None:
         """Prints available Metering Point Type Code"""
 
         for mpt, mptc in zip(self.df["Metering_point_type"].unique(), self.df["Metering_point_type_Code"].unique()):
