@@ -49,9 +49,9 @@ def import_excel(file_path:str) -> pd.DataFrame:
 
 
 class ElOverblik:
-    def __init__(self, el_overblik:pd.DataFrame):
+    def __init__(self, el_overblik:pd.DataFrame, file_name:str):
         self.df = el_overblik
-        self.file_name = os.path.basename(el_overblik)
+        self.file_name = file_name
 
 
     def __str__(self):
@@ -90,7 +90,10 @@ class ElOverblik:
     @classmethod
     def from_excel(cls, file_path:str) -> ElOverblik:
 
-        return cls(import_excel(file_path))
+        # Extracting file_name from file_path
+        file_name = os.path.basename(file_path)
+
+        return cls(import_excel(file_path), file_name)
 
 
     @classmethod
@@ -107,4 +110,9 @@ class ElOverblik:
 
 
         return None
-            
+    
+
+    def iter_days(self):
+        """Iterate over days in the dataframe"""
+
+        raise NotImplementedError
