@@ -1,0 +1,50 @@
+import pandas as pd
+import os
+
+
+class EnergiDataService:
+    def __init__(self, energi_data_service:pd.DataFrame, file_path:str):
+        self.df = energi_data_service
+        self.file_path = file_path
+
+
+    @classmethod
+    def from_csv(cls, file_path:str):
+        """Imports Energi Data Service data from *.csv file"""
+
+        raise NotImplementedError
+
+
+    @classmethod
+    def from_excel(cls, file_path:str):
+        """Imports Energi Data Service data from *.excel file"""
+
+        # Columns are <TimeUTC>, <TimeDK>, <DK1_DKK/MWh>
+        df = pd.read_excel(file_path)
+
+        # Converting <str>time to <datetime>time
+        df["TimeUTC"] = pd.to_datetime(df["TimeUTC"])
+        df["TimeDK"] = pd.to_datetime(df["TimeDK"])
+
+        # Adding column with <DK1_Øre/kWh>
+        df["DK1_Øre/kWh"] = df["DK1_DKK/MWh"] * 0.1
+
+        return cls(df, file_path)
+
+
+    def __str__(self) -> str:
+        date_start, date_end = self.df["TimeDK"].iloc[0], self.df["TimeDK"].iloc[-1]
+
+        return (
+            f"""{'File name:':13}{os.path.basename(self.file_path)}\n"""
+            f"""{'From:':13}{date_start}\n"""
+            f"""{'To:':13}{date_end}"""
+        )
+
+    
+
+if __name__ == "__main__":
+    file_path = r"/home/schytz/Projects/Python/smart_power/data/EnergyReport_2025-Nov_2026-Oct.xlsx"
+
+    eds = EnergiDataService.from_excel(file_path)
+    print(eds)

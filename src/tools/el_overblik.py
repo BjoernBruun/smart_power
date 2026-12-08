@@ -113,6 +113,14 @@ class ElOverblik:
     
 
     def iter_days(self):
-        """Iterate over days in the dataframe"""
+        """Iterate over entire dataframe and yields subframes of days"""
 
-        raise NotImplementedError
+        for date, group in self.df.groupby(by=self.df["From_date"].dt.date):
+            yield date, group
+
+
+    def iter_months(self):
+        """Iterate over entire dataframe and yields subframes of month"""
+
+        for date, group in self.df.groupby(by=self.df["From_date"].dt.month):
+            yield date, group

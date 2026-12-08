@@ -1,4 +1,4 @@
-from src import eloverblik_tool
+from . import tools
 
 
 def test_eloverblikTool():
@@ -9,7 +9,7 @@ def test_eloverblikTool():
     ]
 
     for path in paths:
-        df = eloverblik_tool.import_excel(path)
+        df = tools.import_excel(path)
         print(path)
         print(df.info())
         print("\n")
