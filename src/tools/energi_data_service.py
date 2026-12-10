@@ -22,6 +22,11 @@ class EnergiDataService:
         # Columns are <TimeUTC>, <TimeDK>, <DK1_DKK/MWh>
         df = pd.read_excel(file_path)
 
+        # Check for critical columns
+        critical_columns = ["TimeDK", "DK1_DKK/MWh"]
+        if any([cc not in df.columns for cc in critical_columns]):
+            raise ValueError(f"Missing column: {' or '.join(critical_columns)}")
+
         # Converting <str>time to <datetime>time
         df["TimeUTC"] = pd.to_datetime(df["TimeUTC"])
         df["TimeDK"] = pd.to_datetime(df["TimeDK"])
@@ -41,6 +46,10 @@ class EnergiDataService:
             f"""{'To:':13}{date_end}"""
         )
 
+
+    def quarter2hour(self) -> pd.DataFrame:
+        """Averages the quarterly records into hourly records"""
+        
     
 
 if __name__ == "__main__":

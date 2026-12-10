@@ -90,6 +90,28 @@ class ElOverblik:
     @classmethod
     def from_excel(cls, file_path:str) -> ElOverblik:
 
+        # Check if file exist
+        if not os.path.exists(file_path):
+            raise FileNotFoundError(file_path)
+
+        # Read file into Pandas DataFrame
+        df = pd.read_excel(file_path)
+
+        # Rename columns
+        df = rename_column(df)
+
+        # Check for critical columns
+        critical_columns = [
+            "Metering_point_ID", 
+            "From_date", 
+            "Volume", 
+            "Metering_point_type_Code", 
+            "Metering_point_type",
+        ]
+        if any([cc not in df.columns for cc in critical_columns]):
+            raise ValueError(f"Column name; {' or '.join(df.columns)} not found!")
+
+
         # Extracting file_name from file_path
         file_name = os.path.basename(file_path)
 
@@ -101,6 +123,23 @@ class ElOverblik:
 
         raise NotImplementedError
 
+
+    def flatten(self) -> pd.DataFrame:
+            """Flattens the data along <Metering_point_type_Code>"""
+    
+            # Flattening DataFrame
+            subframes = []
+            for name, group in self.df.groupby(by="Metering_point_type_Code"):
+                subframe = group[["From_date", "Volume"]]
+                subframes.append(subframe.rename({"Volume": str(name)+"_kWh"}, axis="columns"))
+    
+            # Merging subframes
+            df = subframes[0]
+            for subframe in subframes[1:]:
+                df = pd.merge(left=df, right=subframe, how="outer", on="From_date")
+    
+            return df
+    
 
     def get_MeteringPointType(self) -> None:
         """Prints available Metering Point Type Code"""
