@@ -17,35 +17,15 @@ header_rename_map = {
 }
 
 measuring_point_type_codes = {
-    "D06", "Leveret til net",
-    "D07", "Forbrug fra net",
-    "D14", "Bruttoforbrug elvarme",
-    "D15", "Nettoforbrug",
-    "E17", "Forbrugsmålepunkt",
-    "E18", "Produktionsmålepunkt",
-    "E20", "Udvekslingsmålepunkt",
+    "D06": "Leveret til net",
+    "D07": "Forbrug fra net",
+    "D14": "Bruttoforbrug elvarme",
+    "D15": "Nettoforbrug",
+    "E17": "Forbrugsmålepunkt",
+    "E18": "Produktionsmålepunkt",
+    "E20": "Udvekslingsmålepunkt",
 }
 
-
-def rename_column(eloverblik:pd.DataFrame) -> pd.DataFrame:
-    """Changes the column name to the english ones for uniformity"""
-
-    return eloverblik.rename(mapper=header_rename_map, axis="columns")
-
-
-def import_excel(file_path:str) -> pd.DataFrame:
-    # Check if file exist
-    if not os.path.exists(file_path):
-        raise FileNotFoundError(file_path)
-    
-    # Read file into Pandas DataFrame
-    df = pd.read_excel(file_path)
-    
-    # Rename columns
-    df = rename_column(df)
-
-
-    return df
 
 
 class ElOverblik:
@@ -68,27 +48,38 @@ class ElOverblik:
 
         """
 
-        resume_series = []
-        for name, g in self.df.groupby(by="MeteringPointTypeCode"):
+        # Find start and end date
+        date_start, date_end = self.df.index[0], self.df.index[-1]
 
-            # Manipulating row
-            row_one = g.iloc[0]
-            row_one["To_date"] = g.To_date.iloc[-1]
-            row_one["Volume"] = g.Volume.sum()
+        # Summarizing the columns
+        results = {}
+        for column in self.df.columns:
+            results[column] = self.df[column].sum()
 
-            resume_series.append(row_one)
-
-        # Concating resume_series into resume_dataframe
-        resume_dataframe = pd.concat(resume_series, axis=1, ignore_index=True).transpose()
 
         # Adding filename to output string
-        result = f"Data from: ...\\{self.file_name}\n\n{resume_dataframe.to_string()}"
-        
+        result = (
+            f"""Data from: ...\\{self.file_name}\n"""
+            f"""Start: {date_start.strftime("%Y-%m-%d")}, end: {date_end.strftime("%Y-%m-%d")}"""
+            f"""{'\n'.join([f'{key}: {value:.2f} kWh' for key, value in results.items()])}"""
+        )
+
         return result
 
     
     @classmethod
     def from_excel(cls, file_path:str) -> ElOverblik:
+        """
+        Takes *.xlsx file from www.eloverblik.dk and load it into a ElOverblik object
+
+        - Check file existense
+        - Import file to DataFrame
+        - Rename columns
+        - Checking for critical columns
+        - Adds UTC-column
+        - Generates pivot-table
+        - Sets UTC-column as index
+        """
 
         # Check if file exist
         if not os.path.exists(file_path):
@@ -98,64 +89,38 @@ class ElOverblik:
         df = pd.read_excel(file_path)
 
         # Rename columns
-        df = rename_column(df)
+        df = df.rename(mapper=header_rename_map, axis="columns")
 
         # Check for critical columns
-        critical_columns = [
-            "Metering_point_ID", 
-            "From_date", 
-            "Volume", 
-            "Metering_point_type_Code", 
-            "Metering_point_type",
-        ]
-        if any([cc not in df.columns for cc in critical_columns]):
+        if any([cc not in df.columns for cc in ("From_date", "Volume", "Metering_point_type_Code")]):
             raise ValueError(f"Column name; {' or '.join(df.columns)} not found!")
 
-        df["utc"] = pd.to_datetime(df["From_date"]).dt.tz_localize("Europe/Copenhagen").dt.tz_convert("UTC")
+        # Add 'UTC' column
+        df["utc"] = pd.to_datetime(df["From_date"]).dt.tz_localize(tz="Europe/Copenhagen", ambiguous="infer").dt.tz_convert("UTC")
+
+        df = df.pivot_table(
+            index="utc",
+            columns="Metering_point_type_Code",
+            values="Volume",
+            aggfunc="sum",
+        )
 
         # Extracting file_name from file_path
         file_name = os.path.basename(file_path)
 
-        return cls(import_excel(file_path), file_name)
+        return cls(df, file_name)
 
 
     @classmethod
     def from_csv(cls, file_path:str) -> ElOverblik:
 
         raise NotImplementedError
-
-
-    def flatten(self) -> pd.DataFrame:
-            """Flattens the data along <Metering_point_type_Code>"""
-    
-            # Flattening DataFrame
-            subframes = []
-            for name, group in self.df.groupby(by="Metering_point_type_Code"):
-                subframe = group[["utc", "Volume"]]
-                subframes.append(subframe.rename({"Volume": str(name)+"_kWh"}, axis="columns"))
-    
-            # Merging subframes
-            df = subframes[0]
-            for subframe in subframes[1:]:
-                df = pd.merge(left=df, right=subframe, how="outer", on="utc")
-    
-            return df
-    
-
-    def get_MeteringPointType(self) -> None:
-        """Prints available Metering Point Type Code"""
-
-        for mpt, mptc in zip(self.df["Metering_point_type"].unique(), self.df["Metering_point_type_Code"].unique()):
-            print(f"{mptc}{':':3} {mpt}")
-
-
-        return None
     
 
     def iter_days(self):
         """Iterate over entire dataframe and yields subframes of days"""
 
-        for date, group in self.df.groupby(by=self.df["From_date"].dt.date):
+        for date, group in self.df.groupby(by=self.df.index.date):
             yield date, group
 
 
@@ -164,3 +129,12 @@ class ElOverblik:
 
         for date, group in self.df.groupby(by=self.df["From_date"].dt.month):
             yield date, group
+
+
+
+if __name__ == "__main__":
+    path = r"/home/schytz/Projects/Python/smart_power/data/Michael_2025.xlsx"
+
+    eo = ElOverblik.from_excel(path)
+
+    print(eo)

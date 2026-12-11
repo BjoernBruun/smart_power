@@ -72,4 +72,5 @@ if __name__ == "__main__":
 
     eds = EnergiDataService.from_excel(file_path)
 
-    eds.get_sampling_rate()
+    print(eds.df.info())
+    
