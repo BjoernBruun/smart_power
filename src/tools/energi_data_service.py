@@ -38,8 +38,7 @@ class EnergiDataService:
             raise ValueError(f"Missing column: {' or '.join(critical_columns)}")
 
         # Converting <str>time to <datetime>time
-        df["TimeUTC"] = pd.to_datetime(df["TimeUTC"])
-        df["TimeDK"] = pd.to_datetime(df["TimeDK"])
+        df["utc"] = pd.to_datetime(df["TimeUTC"])
 
         # Adding column with <DK1_Øre/kWh>
         df["DK1_Øre/kWh"] = df["DK1_DKK/MWh"] * 0.1

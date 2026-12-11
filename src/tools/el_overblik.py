@@ -111,6 +111,7 @@ class ElOverblik:
         if any([cc not in df.columns for cc in critical_columns]):
             raise ValueError(f"Column name; {' or '.join(df.columns)} not found!")
 
+        df["utc"] = pd.to_datetime(df["From_date"]).dt.tz_localize("Europe/Copenhagen").dt.tz_convert("UTC")
 
         # Extracting file_name from file_path
         file_name = os.path.basename(file_path)
@@ -130,13 +131,13 @@ class ElOverblik:
             # Flattening DataFrame
             subframes = []
             for name, group in self.df.groupby(by="Metering_point_type_Code"):
-                subframe = group[["From_date", "Volume"]]
+                subframe = group[["utc", "Volume"]]
                 subframes.append(subframe.rename({"Volume": str(name)+"_kWh"}, axis="columns"))
     
             # Merging subframes
             df = subframes[0]
             for subframe in subframes[1:]:
-                df = pd.merge(left=df, right=subframe, how="outer", on="From_date")
+                df = pd.merge(left=df, right=subframe, how="outer", on="utc")
     
             return df
     
