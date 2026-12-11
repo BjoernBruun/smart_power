@@ -21,11 +21,10 @@ class Power2:
         # Adds consumption and production
         eo_flat = usage.flatten().rename({"From_date": "Date"}, axis="columns")
 
+        # Merges price and usage data
         df = pd.merge(left=eds, right=eo_flat, how="outer", on="Date")
 
-
-        print(df.info())
-        print(df.head())
+        self.df = df
 
         
 

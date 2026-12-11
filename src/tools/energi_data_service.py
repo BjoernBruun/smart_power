@@ -8,6 +8,16 @@ class EnergiDataService:
         self.file_path = file_path
 
 
+    def __str__(self) -> str:
+        date_start, date_end = self.df["TimeDK"].iloc[0], self.df["TimeDK"].iloc[-1]
+
+        return (
+            f"""{'File name:':13}{os.path.basename(self.file_path)}\n"""
+            f"""{'From:':13}{date_start}\n"""
+            f"""{'To:':13}{date_end}"""
+        )
+
+
     @classmethod
     def from_csv(cls, file_path:str):
         """Imports Energi Data Service data from *.csv file"""
@@ -37,15 +47,19 @@ class EnergiDataService:
         return cls(df, file_path)
 
 
-    def __str__(self) -> str:
-        date_start, date_end = self.df["TimeDK"].iloc[0], self.df["TimeDK"].iloc[-1]
+    def get_sampling_rate(self) -> float:
+        """Returns the sampeling rate of the dataset"""
+        diff = self.df["TimeDK"].diff()
 
-        return (
-            f"""{'File name:':13}{os.path.basename(self.file_path)}\n"""
-            f"""{'From:':13}{date_start}\n"""
-            f"""{'To:':13}{date_end}"""
-        )
+        # Calculate mean and median
+        diff_mean, diff_median = diff.mean(), diff.median()
 
+        # Checking for discontinuity
+        if diff_mean != diff_median:
+            raise ValueError("Sampling rate is discontinuous!")
+
+        return diff_mean
+    
 
     def quarter2hour(self) -> pd.DataFrame:
         """Averages the quarterly records into hourly records"""
@@ -58,4 +72,5 @@ if __name__ == "__main__":
     file_path = r"/home/schytz/Projects/Python/smart_power/data/EnergyReport_2025-Nov_2026-Oct.xlsx"
 
     eds = EnergiDataService.from_excel(file_path)
-    print(eds)
+
+    eds.get_sampling_rate()
