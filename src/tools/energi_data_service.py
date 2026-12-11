@@ -49,7 +49,9 @@ class EnergiDataService:
 
     def quarter2hour(self) -> pd.DataFrame:
         """Averages the quarterly records into hourly records"""
-        
+
+        return self.df.set_index('TimeDK').resample('1h').mean()
+    
     
 
 if __name__ == "__main__":
