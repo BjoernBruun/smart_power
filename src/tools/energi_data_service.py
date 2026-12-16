@@ -4,12 +4,12 @@ import os
 
 class EnergiDataService:
     def __init__(self, energi_data_service:pd.DataFrame, file_path:str):
-        self.df = energi_data_service
+        self.data = energi_data_service
         self.file_path = file_path
 
 
     def __str__(self) -> str:
-        date_start, date_end = self.df["TimeDK"].iloc[0], self.df["TimeDK"].iloc[-1]
+        date_start, date_end = self.data["TimeDK"].iloc[0], self.data["TimeDK"].iloc[-1]
 
         return (
             f"""{'File name:':13}{os.path.basename(self.file_path)}\n"""
@@ -33,22 +33,25 @@ class EnergiDataService:
         df = pd.read_excel(file_path)
 
         # Check for critical columns
-        critical_columns = ["TimeDK", "DK1_DKK/MWh"]
+        critical_columns = ["TimeUTC", "DK1_DKK/MWh"]
         if any([cc not in df.columns for cc in critical_columns]):
             raise ValueError(f"Missing column: {' or '.join(critical_columns)}")
 
         # Converting <str>time to <datetime>time
-        df["utc"] = pd.to_datetime(df["TimeUTC"])
+        df["UTC"] = pd.to_datetime(df["TimeUTC"], utc=True)
 
-        # Adding column with <DK1_Øre/kWh>
-        df["DK1_Øre/kWh"] = df["DK1_DKK/MWh"] * 0.1
+        # Drop redundant columns
+        df = df.drop(columns=["TimeDK", "TimeUTC"])
+
+        # Setting UTC as index
+        df = df.set_index("UTC")
 
         return cls(df, file_path)
 
 
     def get_sampling_rate(self) -> float:
         """Returns the sampeling rate of the dataset"""
-        diff = self.df["TimeDK"].diff()
+        diff = self.data["UTC"].diff()
 
         # Calculate mean and median
         diff_mean, diff_median = diff.mean(), diff.median()
@@ -63,7 +66,7 @@ class EnergiDataService:
     def quarter2hour(self) -> pd.DataFrame:
         """Averages the quarterly records into hourly records"""
 
-        return self.df.set_index('TimeDK').resample('1h').mean()
+        return self.data.set_index('UTC').resample('1h').mean()
     
     
 
@@ -72,5 +75,5 @@ if __name__ == "__main__":
 
     eds = EnergiDataService.from_excel(file_path)
 
-    print(eds.df.info())
-    
+    print(eds.data.info())
+    print(eds.data.head())

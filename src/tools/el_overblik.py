@@ -30,7 +30,7 @@ measuring_point_type_codes = {
 
 class ElOverblik:
     def __init__(self, el_overblik:pd.DataFrame, file_name:str):
-        self.df = el_overblik
+        self.data = el_overblik
         self.file_name = file_name
 
 
@@ -38,29 +38,26 @@ class ElOverblik:
         """
         Summary of the loaded file
         
-        - MeasuringPointID 
-        - From_date
-        - To_date
-        - Volume
-        - MeasuringUnit
-        - MeteringPointType
-        - MeteringPointTypeCode
-
+        - Data from
+        - Start date
+        - End date
+        - <metering_point_type_ID>_kWh
         """
 
         # Find start and end date
-        date_start, date_end = self.df.index[0], self.df.index[-1]
+        date_start, date_end = self.data.index[0], self.data.index[-1]
 
         # Summarizing the columns
         results = {}
-        for column in self.df.columns:
-            results[column] = self.df[column].sum()
+        for column in self.data.columns:
+            results[column] = self.data[column].sum()
 
 
         # Adding filename to output string
         result = (
             f"""Data from: ...\\{self.file_name}\n"""
-            f"""Start: {date_start.strftime("%Y-%m-%d")}, end: {date_end.strftime("%Y-%m-%d")}"""
+            f"""Start: {date_start.strftime("%Y-%m-%d")}\n"""
+            f"""End:   {date_end.strftime("%Y-%m-%d")}\n"""
             f"""{'\n'.join([f'{key}: {value:.2f} kWh' for key, value in results.items()])}"""
         )
 
@@ -92,14 +89,15 @@ class ElOverblik:
         df = df.rename(mapper=header_rename_map, axis="columns")
 
         # Check for critical columns
-        if any([cc not in df.columns for cc in ("From_date", "Volume", "Metering_point_type_Code")]):
-            raise ValueError(f"Column name; {' or '.join(df.columns)} not found!")
+        for column in ("From_date", "Volume", "Metering_point_type_Code"):
+            if column not in df.columns:
+                raise ValueError(f"Column {column} not found!")
 
         # Add 'UTC' column
-        df["utc"] = pd.to_datetime(df["From_date"]).dt.tz_localize(tz="Europe/Copenhagen", ambiguous="infer").dt.tz_convert("UTC")
+        df["UTC"] = pd.to_datetime(df["From_date"]).dt.tz_localize(tz="Europe/Copenhagen", ambiguous="infer").dt.tz_convert("UTC")
 
         df = df.pivot_table(
-            index="utc",
+            index="UTC",
             columns="Metering_point_type_Code",
             values="Volume",
             aggfunc="sum",
@@ -118,23 +116,29 @@ class ElOverblik:
     
 
     def iter_days(self):
-        """Iterate over entire dataframe and yields subframes of days"""
+        """Iterate over entire dataframe and yields: date, subframe"""
 
-        for date, group in self.df.groupby(by=self.df.index.date):
+        for date, group in self.data.groupby(by=self.data.index.date):
             yield date, group
 
 
     def iter_months(self):
-        """Iterate over entire dataframe and yields subframes of month"""
+        """Iterate over entire dataframe and yields: # month, subframe"""
 
-        for date, group in self.df.groupby(by=self.df["From_date"].dt.month):
+        for date, group in self.data.groupby(by=self.data.index.month):
             yield date, group
 
 
 
 if __name__ == "__main__":
-    path = r"/home/schytz/Projects/Python/smart_power/data/Michael_2025.xlsx"
+    path = r"/home/schytz/Projects/Python/smart_power/data/Michael_2025-Nov_2026-Oct.xlsx"
 
     eo = ElOverblik.from_excel(path)
 
-    print(eo)
+    for i, (date, group) in enumerate(eo.iter_days()):
+        if i > 5:
+            break
+
+        else:
+            print(date)
+            print(group.head())
